@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Catalogio.Api/Catalogio.Api.csproj" />
+  </Folder>
+</Solution>

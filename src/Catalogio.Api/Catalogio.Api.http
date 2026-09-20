@@ -1,0 +1,6 @@
+@Catalogio.Api_HostAddress = http://localhost:5260
+
+GET {{Catalogio.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
