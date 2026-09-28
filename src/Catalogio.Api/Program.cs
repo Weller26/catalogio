@@ -1,22 +1,40 @@
+using Catalogio.Api.Authentication;
+using Catalogio.Api.Configuration;
 using Catalogio.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddControllers();
-builder.Services.AddOpenApi();
-builder.Services.AddDbContext<CatalogioDbContext>(options =>
+if (builder.Environment.IsDevelopment())
 {
-    var connectionString = builder.Configuration.GetConnectionString("Catalogio");
-    if (string.IsNullOrWhiteSpace(connectionString))
-    {
-        throw new InvalidOperationException("Configure the ConnectionStrings:Catalogio connection string.");
-    }
+    DevelopmentEnvironment.AddSettings(builder.Configuration, builder.Environment.ContentRootPath);
+}
 
-    options.UseNpgsql(connectionString);
-});
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(AuthConfiguration.ConfigureInputErrors);
+builder.Services.AddOpenApi();
+builder.Services.AddCatalogioAuthentication(builder.Configuration);
+builder.Services.AddDbContext<CatalogioDbContext>(options =>
+    options.UseNpgsql(DatabaseConfiguration.GetConnectionString(builder.Configuration, builder.Environment)));
 
 var app = builder.Build();
+
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = exception => exception is BadHttpRequestException badRequest
+        ? badRequest.StatusCode
+        : StatusCodes.Status500InternalServerError,
+    ExceptionHandler = context =>
+    {
+        var error = context.Response.StatusCode switch
+        {
+            StatusCodes.Status413PayloadTooLarge => "request body too large",
+            >= StatusCodes.Status500InternalServerError => "internal server error",
+            _ => "invalid request"
+        };
+
+        return context.Response.WriteAsJsonAsync(new ApiError(error), context.RequestAborted);
+    }
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -25,6 +43,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
