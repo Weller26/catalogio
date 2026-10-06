@@ -36,4 +36,4 @@ EF Core использует эту схему через [CatalogioDbContext](s
 
 API поддерживает регистрацию, вход, обновление сессии, выход и получение текущего пользователя по `GET /api/v1/me`. Примеры запросов есть в [Catalogio.Api.http](src/Catalogio.Api/Catalogio.Api.http).
 
-Access-токен действует 15 минут и передаётся в `Authorization: Bearer <token>`. Refresh-токен действует 24 часа, передаётся в HttpOnly-cookie и удаляется из базы при выходе. На локальном HTTP cookie работает в окружении `Development`. В остальных окружениях cookie требует HTTPS.
+Access-токен действует 15 минут и передаётся в `Authorization: Bearer <token>`. Refresh-токен действует 7 дней, передаётся в HttpOnly-cookie и удаляется из базы при выходе. На локальном HTTP cookie работает в окружении `Development`. В остальных окружениях cookie требует HTTPS.

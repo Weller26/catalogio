@@ -10,7 +10,7 @@ namespace Catalogio.Api.Authentication;
 
 public sealed class AuthService(CatalogioDbContext db, JwtTokens jwt, TimeProvider time)
 {
-    internal static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromHours(24);
+    internal static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
     private const int PasswordWorkFactor = 12;
     private static readonly string DummyPasswordHash =
         BCryptHasher.HashPassword(RandomNumberGenerator.GetHexString(32), PasswordWorkFactor);
