@@ -1,9 +1,6 @@
 using System.Security.Claims;
 using System.Text;
-using Catalogio.Api.Controllers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -69,24 +66,5 @@ internal static class AuthConfiguration
                 };
             });
         services.AddAuthorization();
-    }
-
-    internal static void ConfigureInputErrors(ApiBehaviorOptions options)
-    {
-        var defaultResponse = options.InvalidModelStateResponseFactory;
-        options.InvalidModelStateResponseFactory = context =>
-        {
-            if (context.ActionDescriptor is ControllerActionDescriptor action &&
-                action.ControllerTypeInfo.AsType() == typeof(AuthController))
-            {
-                var error = action.ActionName == nameof(AuthController.Register)
-                    ? "registration failed: invalid JSON"
-                    : "invalid JSON";
-
-                return new BadRequestObjectResult(new ApiError(error));
-            }
-
-            return defaultResponse(context);
-        };
     }
 }

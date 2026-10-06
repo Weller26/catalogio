@@ -1,5 +1,6 @@
 using Catalogio.Api.Authentication;
 using Catalogio.Api.Configuration;
+using Catalogio.Api.Controllers;
 using Catalogio.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +11,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 builder.Services.AddControllers()
-    .ConfigureApiBehaviorOptions(AuthConfiguration.ConfigureInputErrors);
+    .ConfigureApiBehaviorOptions(ApiConfiguration.ConfigureInputErrors);
 builder.Services.AddOpenApi();
 builder.Services.AddCatalogioAuthentication(builder.Configuration);
 builder.Services.AddDbContext<CatalogioDbContext>(options =>
