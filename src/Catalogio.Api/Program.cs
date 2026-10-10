@@ -43,10 +43,14 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapFallbackToFile("/", "login.html").ExcludeFromDescription();
+app.MapFallbackToFile("/register", "register.html").ExcludeFromDescription();
+app.MapFallbackToFile("/catalog", "catalog.html").ExcludeFromDescription();
 
 app.Run();

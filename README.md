@@ -24,7 +24,7 @@ ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080 \
   dotnet run --project src/Catalogio.Api --no-launch-profile
 ```
 
-Описание OpenAPI доступно по [локальному адресу](http://localhost:5080/openapi/v1.json).
+Откройте [Catalogio](http://localhost:5080), зарегистрируйтесь и войдите в каталог. [Описание OpenAPI](http://localhost:5080/openapi/v1.json)
 
 ## Схема базы
 
