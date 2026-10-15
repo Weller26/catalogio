@@ -26,6 +26,40 @@ ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080 \
 
 Откройте [Catalogio](http://localhost:5080), зарегистрируйтесь и войдите в каталог. [Описание OpenAPI](http://localhost:5080/openapi/v1.json)
 
+## Minikube
+
+Потребуются запущенный Docker, Minikube, `kubectl` и OpenSSL. Из корня проекта запустите развёртывание в профиль `minikube`.
+
+```bash
+bash scripts/deploy-minikube.sh
+```
+
+Скрипт собирает и загружает в Minikube образ `catalogio-dotnet-app:local`. Затем `apply-manifests.sh` запускает PostgreSQL с постоянным томом, применяет SQL-миграции и манифест приложения в namespace `catalogio-dotnet`. Пароль базы и ключ JWT создаются в Kubernetes Secret при первом запуске. Повторный запуск использует тот же Secret и том. Для Minikube настройки из локального `.env` не требуются.
+
+После готовности приложения `deploy-minikube.sh` запускает `port-forward.sh` в фоне и освобождает терминал. Откройте [Catalogio](http://localhost:8080) через Service. Проверки состояния доступны на локальном порту `8081`, который пробрасывается напрямую к Deployment на порт контейнера `8080`. Скрипт выводит каталог логов и команду `kill` для остановки обоих пробросов.
+
+После остановки предыдущих пробросов запустите их снова следующей командой.
+
+```bash
+bash scripts/port-forward.sh
+```
+
+Чтобы применить манифесты отдельно, сначала загрузите образ `catalogio-dotnet-app:local` в Minikube. Затем выполните следующую команду.
+
+```bash
+bash scripts/apply-manifests.sh
+```
+
+Проверьте приложение и его соединение с базой.
+
+```bash
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
+curl -fsS http://127.0.0.1:8081/healthz
+curl -fsS http://127.0.0.1:8081/readyz
+```
+
+Ожидаемые ответы — `200`, `ok` и `ready`. Развёртывание рассчитано на локальный HTTP через port-forward и запускает API в режиме `Development`.
+
 ## Схема базы
 
 Миграции в [migrations/](migrations/) создают таблицы пользователей, refresh-токенов, записей, типов и статусов. Версия схемы хранится в `schema_migrations`. Применяйте миграции командой `docker compose run --rm migrate` при создании базы и после добавления новой версии схемы.

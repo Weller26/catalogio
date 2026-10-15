@@ -1,0 +1,8 @@
+**
+!src/
+!src/Catalogio.Api/
+!src/Catalogio.Api/**
+**/bin
+**/obj
+**/.env*
+**/*.env
