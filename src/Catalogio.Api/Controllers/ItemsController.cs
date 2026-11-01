@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Catalogio.Api.Authentication;
 using Catalogio.Api.Catalog;
 using Catalogio.Api.Data;
+using Catalogio.Api.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ namespace Catalogio.Api.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/v1/items")]
-public sealed class ItemsController(CatalogioDbContext db, TimeProvider clock) : ControllerBase
+public sealed class ItemsController(CatalogioDbContext db, TimeProvider clock, CatalogioMetrics metrics) : ControllerBase
 {
     private Guid UserId => Guid.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
 
@@ -63,9 +64,13 @@ public sealed class ItemsController(CatalogioDbContext db, TimeProvider clock) :
         };
         db.Items.Add(item);
         error = await SaveAsync(cancellationToken);
-        return error is null
-            ? CreatedAtAction(nameof(Get), new { id = item.Id }, ItemResponse.FromItem(item))
-            : BadRequest(new ApiError(error));
+        if (error is not null)
+        {
+            return BadRequest(new ApiError(error));
+        }
+
+        metrics.RecordItemCreated();
+        return CreatedAtAction(nameof(Get), new { id = item.Id }, ItemResponse.FromItem(item));
     }
 
     [HttpPut("{id}")]

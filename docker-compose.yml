@@ -1,0 +1,55 @@
+services:
+  app:
+    build: .
+    image: catalogio-app:1.0
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080;http://+:8081
+      INTERNAL_PORT: 8081
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: "${DB_NAME:-catalogio-db}"
+      DB_USER: "${DB_USER:-postgres}"
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET}"
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  postgres:
+    image: postgres:18.6
+    environment:
+      POSTGRES_DB: "${DB_NAME:-catalogio-db}"
+      POSTGRES_USER: "${DB_USER:-postgres}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USER:-postgres}", "-d", "${DB_NAME:-catalogio-db}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    environment:
+      PGPASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+    volumes:
+      - ./migrations:/migrations:ro
+    command:
+      - -path=/migrations
+      - -database=postgres://${DB_USER:-postgres}@postgres:5432/${DB_NAME:-catalogio-db}?sslmode=disable
+      - up
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

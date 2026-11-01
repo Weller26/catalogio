@@ -2,6 +2,7 @@ using System.Net.Mail;
 using System.Security.Claims;
 using System.Text;
 using Catalogio.Api.Authentication;
+using Catalogio.Api.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -11,7 +12,7 @@ namespace Catalogio.Api.Controllers;
 [ApiController]
 [Route("api/v1")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AuthController(AuthService auth, IWebHostEnvironment environment) : ControllerBase
+public sealed class AuthController(AuthService auth, IWebHostEnvironment environment, CatalogioMetrics metrics) : ControllerBase
 {
     private const string RefreshCookieName = "catalogio_refresh_token";
     private const int CredentialsBodyLimit = 1024 * 1024;
@@ -43,9 +44,13 @@ public sealed class AuthController(AuthService auth, IWebHostEnvironment environ
         }
 
         var user = await auth.RegisterAsync(email, password, cancellationToken);
-        return user is null
-            ? Conflict(new ApiError("email already exists"))
-            : StatusCode(StatusCodes.Status201Created, user);
+        if (user is null)
+        {
+            return Conflict(new ApiError("email already exists"));
+        }
+
+        metrics.RecordRegistration();
+        return StatusCode(StatusCodes.Status201Created, user);
     }
 
     [AllowAnonymous]
@@ -58,10 +63,12 @@ public sealed class AuthController(AuthService auth, IWebHostEnvironment environ
         if (email.Length == 0 || email.Contains('\0') || Encoding.UTF8.GetByteCount(email) > MaxEmailBytes ||
             string.IsNullOrEmpty(password) || Encoding.UTF8.GetByteCount(password) > MaxPasswordBytes)
         {
+            metrics.RecordLogin(success: false);
             return Unauthorized(new ApiError("login failed: invalid credentials"));
         }
 
         var session = await auth.LoginAsync(email, password, cancellationToken);
+        metrics.RecordLogin(session is not null);
         if (session is not { } login)
         {
             return Unauthorized(new ApiError("login failed: invalid credentials"));

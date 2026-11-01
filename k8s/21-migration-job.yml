@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catalogio-migrate
+  namespace: catalogio
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 120
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: migrate/migrate:v4.18.1
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          command:
+            - "/bin/sh"
+            - "-c"
+            - |
+              PGPASSWORD="$DB_PASSWORD" exec /migrate -path /migrations -database "postgres://${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSL_MODE}" up
+          envFrom:
+            - configMapRef:
+                name: catalogio-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalogio-secrets
+                  key: DB_PASSWORD
+          volumeMounts:
+            - name: migration-volume
+              mountPath: /migrations
+      volumes:
+        - name: migration-volume
+          configMap:
+            name: migrations-files

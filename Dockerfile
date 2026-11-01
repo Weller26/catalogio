@@ -8,6 +8,9 @@ RUN dotnet publish Catalogio.Api.csproj -c Release --no-restore -o /app/publish 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app/publish ./
-EXPOSE 8080
+ARG APP_VERSION=dev
+ARG VCS_REF=unknown
+ENV APP_VERSION=$APP_VERSION VCS_REF=$VCS_REF
+EXPOSE 8080 8081
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Catalogio.Api.dll"]

@@ -1,0 +1,125 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vmalert-rules
+  namespace: monitoring
+data:
+  alerts.yml: |
+    groups:
+      - name: catalogio-service
+        interval: 30s
+        rules:
+          - alert: CatalogioDown
+            expr: absent(up{namespace="catalogio",app="catalogio-app"}) or max(up{namespace="catalogio",app="catalogio-app"}) == 0
+            for: 1m
+            labels:
+              severity: critical
+              service: catalogio
+            annotations:
+              summary: Catalogio недоступен
+              description: VictoriaMetrics не получает метрики ни от одного пода Catalogio.
+          - alert: HighErrorRate
+            expr: |
+              sum(rate(http_requests_total{namespace="catalogio",app="catalogio-app",status=~"5.."}[2m]))
+              / sum(rate(http_requests_total{namespace="catalogio",app="catalogio-app"}[2m])) > 0.10
+            for: 1m
+            labels:
+              severity: critical
+              service: catalogio
+            annotations:
+              summary: Доля ответов 5xx выше 10%
+              description: 'Текущая доля ошибок {{ $value | humanizePercentage }}.'
+          - alert: HighLatencyP95
+            expr: |
+              histogram_quantile(0.95, sum by (le) (rate(http_requests_duration_seconds_bucket{namespace="catalogio",app="catalogio-app"}[2m]))) > 0.1
+            for: 1m
+            labels:
+              severity: warning
+              service: catalogio
+            annotations:
+              summary: Задержка P95 выше 100 мс
+              description: 'Текущая задержка P95 {{ $value | humanizeDuration }}.'
+          - alert: PostgreSQLDown
+            expr: absent(pg_up{namespace="catalogio",app="postgres"}) or max(pg_up{namespace="catalogio",app="postgres"}) == 0
+            for: 1m
+            labels:
+              severity: critical
+              service: postgres
+            annotations:
+              summary: PostgreSQL недоступен
+              description: Экспортёр не смог подключиться к PostgreSQL или перестал отдавать метрики.
+      - name: catalogio-runtime
+        interval: 30s
+        rules:
+          - alert: HighMemoryUsage
+            expr: process_resident_memory_bytes{namespace="catalogio",app="catalogio-app"} > 205 * 1024 * 1024
+            for: 1m
+            labels:
+              severity: warning
+              service: catalogio
+            annotations:
+              summary: Высокое потребление памяти
+              description: 'Под {{ $labels.pod }} занимает более 205 МиБ при лимите 256 МиБ.'
+          - alert: HighThreadPoolQueue
+            expr: dotnet_threadpool_queue_length{namespace="catalogio",app="catalogio-app"} > 100
+            for: 1m
+            labels:
+              severity: warning
+              service: catalogio
+            annotations:
+              summary: Растёт очередь .NET ThreadPool
+              description: 'В поде {{ $labels.pod }} более 100 ожидающих задач.'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vmalert
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vmalert
+  template:
+    metadata:
+      labels:
+        app: vmalert
+    spec:
+      containers:
+        - name: vmalert
+          image: victoriametrics/vmalert:v1.155.0
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          args:
+            - -datasource.url=http://vm-single-victoria-metrics-single-server:8428
+            - -remoteWrite.url=http://vm-single-victoria-metrics-single-server:8428
+            - -notifier.url=http://alertmanager:9093
+            - -rule=/etc/vmalert/rules/*.yml
+          ports:
+            - containerPort: 8880
+              name: http
+          volumeMounts:
+            - name: rules-volume
+              mountPath: /etc/vmalert/rules
+      volumes:
+        - name: rules-volume
+          configMap:
+            name: vmalert-rules
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmalert
+  namespace: monitoring
+spec:
+  selector:
+    app: vmalert
+  ports:
+  - port: 8880
+    targetPort: 8880
+    name: http

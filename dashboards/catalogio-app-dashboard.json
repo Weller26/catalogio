@@ -1,0 +1,531 @@
+{
+  "uid": "catalogio-overview",
+  "title": "Catalogio",
+  "schemaVersion": 39,
+  "tags": [
+    "catalogio"
+  ],
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP-запросы",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(http_requests_total{namespace=\"catalogio\",app=\"catalogio-app\"}[$__rate_interval]))",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Успешные запросы, цель 99,9%",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - ((sum(rate(http_requests_total{namespace=\"catalogio\",app=\"catalogio-app\",status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_requests_total{namespace=\"catalogio\",app=\"catalogio-app\"}[$__rate_interval])))",
+          "legendFormat": "Без 5xx"
+        },
+        {
+          "refId": "B",
+          "expr": "vector(0.999)",
+          "legendFormat": "Цель"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Задержка HTTP",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_requests_duration_seconds_bucket{namespace=\"catalogio\",app=\"catalogio-app\"}[$__rate_interval])))",
+          "legendFormat": "P95"
+        },
+        {
+          "refId": "B",
+          "expr": "vector(0.1)",
+          "legendFormat": "Цель P95"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Доступность",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(up{namespace=\"catalogio\",app=\"catalogio-app\"}) or vector(0)",
+          "legendFormat": "API"
+        },
+        {
+          "refId": "B",
+          "expr": "max(pg_up{namespace=\"catalogio\",app=\"postgres\"}) or vector(0)",
+          "legendFormat": "PostgreSQL"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Попытки входа",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (increase(auth_attempts_total{namespace=\"catalogio\",app=\"catalogio-app\"}[$__rate_interval]))",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Регистрации и новые записи",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(users_registered_total{namespace=\"catalogio\",app=\"catalogio-app\"}[$__rate_interval]))",
+          "legendFormat": "Регистрации"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(items_created_total{namespace=\"catalogio\",app=\"catalogio-app\"}[$__rate_interval]))",
+          "legendFormat": "Записи"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Записи, типы и статусы в БД",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (type) (entities_current{namespace=\"catalogio\",app=\"catalogio-app\"})",
+          "legendFormat": "{{type}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Память приложения",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "process_resident_memory_bytes{namespace=\"catalogio\",app=\"catalogio-app\"}",
+          "legendFormat": "RSS {{pod}}"
+        },
+        {
+          "refId": "B",
+          "expr": "dotnet_managed_memory_bytes{namespace=\"catalogio\",app=\"catalogio-app\"}",
+          "legendFormat": "Управляемая {{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Работа .NET ThreadPool",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dotnet_threadpool_threads{namespace=\"catalogio\",app=\"catalogio-app\"}",
+          "legendFormat": "Потоки {{pod}}"
+        },
+        {
+          "refId": "B",
+          "expr": "dotnet_threadpool_queue_length{namespace=\"catalogio\",app=\"catalogio-app\"}",
+          "legendFormat": "Очередь {{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Сборки мусора .NET",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (generation) (rate(dotnet_gc_collections_total{namespace=\"catalogio\",app=\"catalogio-app\"}[$__rate_interval]))",
+          "legendFormat": "Поколение {{generation}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Контейнеры Kubernetes · CPU",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"catalogio\",container!=\"\",container!=\"POD\"}[$__rate_interval]))",
+          "legendFormat": "{{pod}} / {{container}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Контейнеры Kubernetes · память",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod, container) (container_memory_working_set_bytes{namespace=\"catalogio\",container!=\"\",container!=\"POD\"})",
+          "legendFormat": "{{pod}} / {{container}}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Подключения PostgreSQL",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(pg_stat_database_numbackends{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"})",
+          "legendFormat": "Подключения"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Транзакции PostgreSQL",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(pg_stat_database_xact_commit{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval]))",
+          "legendFormat": "Commit"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(pg_stat_database_xact_rollback{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval]))",
+          "legendFormat": "Rollback"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Операции с записями PostgreSQL",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(pg_stat_database_tup_inserted{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval]))",
+          "legendFormat": "INSERT"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(pg_stat_database_tup_updated{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval]))",
+          "legendFormat": "UPDATE"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(pg_stat_database_tup_deleted{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval]))",
+          "legendFormat": "DELETE"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Чтение из кэша PostgreSQL",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 49,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(pg_stat_database_blks_hit{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval])) / (sum(rate(pg_stat_database_blks_read{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval])) + sum(rate(pg_stat_database_blks_hit{namespace=\"catalogio\",app=\"postgres\",datname=\"catalogio-db\"}[$__rate_interval])))",
+          "legendFormat": "Доля попаданий"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "Логи Catalogio и PostgreSQL",
+      "type": "logs",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "namespace:=\"catalogio\"",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ]
+    }
+  ]
+}

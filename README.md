@@ -1,64 +1,55 @@
 # Catalogio
 
-Catalogio — личный каталог фильмов, сериалов, книг и игр. Проект использует ASP.NET Core на .NET 10, EF Core и PostgreSQL.
+Catalogio — личный каталог фильмов, сериалов, книг и игр. Проект использует ASP.NET Core на .NET 10, EF Core и PostgreSQL. Развёртывание в Minikube включает сбор метрик и логов, дашборд Grafana и алёрты.
 
 ## Локальный запуск
 
-Потребуются .NET SDK 10, Docker Compose и OpenSSL. Команды выполняются из корня проекта.
-
-Локальные настройки хранятся в `.env` в корне проекта. Используйте однострочные записи `ИМЯ=значение` и отдельные строки для комментариев. Если файла ещё нет, создайте его по `.env.example`. Задайте `CATALOGIO_DB_PASSWORD` и `JWT_SECRET`. Для генерации значений можно использовать `openssl rand -hex 32`. Для существующего тома используйте пароль, установленный при создании базы.
-
-В `Development` API использует тот же пароль и порт, что и Docker Compose. API подключается к `127.0.0.1` как пользователь `catalogio` к базе `catalogio`. Если порт `5432` занят, задайте `CATALOGIO_DB_PORT`, например `55432`.
-
-Запустите базу и примените SQL-миграции.
+Скопируйте пример в `.env` и задайте `DB_PASSWORD` и `JWT_SECRET`. Ключ JWT должен занимать не менее 32 байт UTF-8. Для генерации значений подойдёт `openssl rand -hex 32`.
 
 ```bash
-docker compose up -d --wait postgres
-docker compose run --rm migrate
+docker compose up -d --build
 ```
 
-После успешной миграции запустите API. В окружении `Development` приложение автоматически загружает ближайший `.env` и сохраняет значения одноимённых переменных, уже заданных в окружении. Ключ подписи берётся из `Authentication__SigningKey` или `JWT_SECRET` и должен занимать не менее 32 байт UTF-8.
-
-```bash
-ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080 \
-  dotnet run --project src/Catalogio.Api --no-launch-profile
-```
-
-Откройте [Catalogio](http://localhost:5080), зарегистрируйтесь и войдите в каталог. [Описание OpenAPI](http://localhost:5080/openapi/v1.json)
+Откройте [Catalogio](http://localhost:8080). PostgreSQL, SQL-миграции и приложение запускаются в этом порядке. Для локального запуска API из IDE сначала запустите PostgreSQL и миграции через Compose. Приложение считывает ближайший `.env` в режиме `Development`. Порт PostgreSQL на хосте задаётся через `DB_PORT`, порт веб-интерфейса через `HOST_PORT`.
 
 ## Minikube
 
-Потребуются запущенный Docker, Minikube, `kubectl` и OpenSSL. Из корня проекта запустите развёртывание в профиль `minikube`.
+Потребуются Docker, Minikube, `kubectl`, Helm и `envsubst`. Заполните в `.env` значения из примера. Для PostgreSQL используется `DB_PASSWORD`, для JWT — `JWT_SECRET`, для входа в Grafana под пользователем `admin` — `GRAFANA_ADMIN_PASSWORD`. Для уведомлений задайте `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
+
+VictoriaMetrics устанавливается отдельным релизом Helm. Выполните из корня проекта:
 
 ```bash
-bash scripts/deploy-minikube.sh
+minikube start -p minikube
+minikube update-context -p minikube
+helm upgrade --install vm-single victoria-metrics-single \
+  --repo https://victoriametrics.github.io/helm-charts/ --version 0.50.0 \
+  --kube-context minikube -n monitoring --create-namespace \
+  -f helm/guide-vmsingle-values.yaml --wait
+
+./scripts/deploy-minikube.sh
 ```
 
-Скрипт собирает и загружает в Minikube образ `catalogio-dotnet-app:local`. Затем `apply-manifests.sh` запускает PostgreSQL с постоянным томом, применяет SQL-миграции и манифест приложения в namespace `catalogio-dotnet`. Пароль базы и ключ JWT создаются в Kubernetes Secret при первом запуске. Повторный запуск использует тот же Secret и том. Для Minikube настройки из локального `.env` не требуются.
+Скрипт собирает один образ `catalogio-app:1.0`, загружает его в Minikube, применяет Secret и манифесты, дожидается миграций, обновляет приложение и запускает проброс портов в фоне. Приложение и PostgreSQL работают в `catalogio`, VictoriaMetrics, vmalert и Alertmanager — в `monitoring`. При наличии установки с теми же именами манифесты обновят её. Для существующего тома PostgreSQL используйте пароль, заданный при его создании.
 
-После готовности приложения `deploy-minikube.sh` запускает `port-forward.sh` в фоне и освобождает терминал. Откройте [Catalogio](http://localhost:8080) через Service. Проверки состояния доступны на локальном порту `8081`, который пробрасывается напрямую к Deployment на порт контейнера `8080`. Скрипт выводит каталог логов и команду `kill` для остановки обоих пробросов.
-
-После остановки предыдущих пробросов запустите их снова следующей командой.
+### Проверка
 
 ```bash
-bash scripts/port-forward.sh
-```
-
-Чтобы применить манифесты отдельно, сначала загрузите образ `catalogio-dotnet-app:local` в Minikube. Затем выполните следующую команду.
-
-```bash
-bash scripts/apply-manifests.sh
-```
-
-Проверьте приложение и его соединение с базой.
-
-```bash
-curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
-curl -fsS http://127.0.0.1:8081/healthz
+curl -fsS http://127.0.0.1:8080/api/v1/version
 curl -fsS http://127.0.0.1:8081/readyz
+curl -fsS http://127.0.0.1:8081/metrics
+curl -fsSG http://127.0.0.1:8428/api/v1/query \
+  --data-urlencode 'query=up{namespace="catalogio",app=~"catalogio-app|postgres"}'
+curl -fsS http://127.0.0.1:8880/api/v1/rules
 ```
 
-Ожидаемые ответы — `200`, `ok` и `ready`. Развёртывание рассчитано на локальный HTTP через port-forward и запускает API в режиме `Development`.
+| Компонент | Адрес |
+| --- | --- |
+| Catalogio | [localhost:8080](http://localhost:8080) |
+| Grafana, дашборд Catalogio | [localhost:3000](http://localhost:3000/d/catalogio-overview/catalogio) |
+| VictoriaMetrics | [localhost:8428](http://localhost:8428/vmui/) |
+| VictoriaLogs | [localhost:9428](http://localhost:9428/select/vmui/) |
+| vmalert | [localhost:8880](http://localhost:8880/vmalert/groups) |
+| Alertmanager | [localhost:9093](http://localhost:9093/) |
 
 ## Схема базы
 
