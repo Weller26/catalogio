@@ -128,7 +128,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(up{namespace=\"catalogio\",app=\"catalogio-app\"}) or vector(0)",
+          "expr": "max(up{namespace=\"catalogio\",app=\"catalogio-app\",pod_ready=\"true\"}) or vector(0)",
           "legendFormat": "API"
         },
         {

@@ -10,14 +10,14 @@ data:
         interval: 30s
         rules:
           - alert: CatalogioDown
-            expr: absent(up{namespace="catalogio",app="catalogio-app"}) or max(up{namespace="catalogio",app="catalogio-app"}) == 0
+            expr: (max(up{namespace="catalogio",app="catalogio-app",pod_ready="true"}) or vector(0)) == 0
             for: 1m
             labels:
               severity: critical
               service: catalogio
             annotations:
               summary: Catalogio недоступен
-              description: VictoriaMetrics не получает метрики ни от одного пода Catalogio.
+              description: VictoriaMetrics не видит ни одного готового пода Catalogio с доступными метриками.
           - alert: HighErrorRate
             expr: |
               sum(rate(http_requests_total{namespace="catalogio",app="catalogio-app",status=~"5.."}[2m]))

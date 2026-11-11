@@ -96,3 +96,10 @@ server:
             - source_labels: [__meta_kubernetes_pod_name]
               action: replace
               target_label: pod
+            - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_label_app, __meta_kubernetes_pod_ready]
+              regex: catalogio;catalogio-app;(true|false)
+              target_label: pod_ready
+              replacement: $1
+          metric_relabel_configs:
+            - action: labeldrop
+              regex: pod_ready
